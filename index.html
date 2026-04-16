@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>My Notes</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, sans-serif; background: #f5f4f0; min-height: 100vh; }
+#app { padding: 1rem; max-width: 420px; margin: 0 auto; }
+.header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; padding-top: 1rem; }
+.header h1 { font-size: 20px; font-weight: 500; color: #1a1a1a; }
+.search-bar { width: 100%; margin-bottom: 1rem; }
+.search-bar input { width: 100%; padding: 8px 12px; border-radius: 8px; border: 0.5px solid #ccc; font-size: 14px; background: #fff; color: #1a1a1a; outline: none; }
+.search-bar input:focus { border-color: #888; }
+.categories { display: flex; gap: 8px; margin-bottom: 1rem; flex-wrap: wrap; }
+.cat-btn { padding: 4px 12px; border-radius: 20px; border: 0.5px solid #ccc; font-size: 12px; cursor: pointer; background: transparent; color: #555; transition: all 0.15s; }
+.cat-btn.active { background: #EEEDFE; border-color: #534AB7; color: #3C3489; }
+.notes-grid { display: flex; flex-direction: column; gap: 10px; }
+.note-card { background: #fff; border-radius: 12px; border: 0.5px solid #e0e0e0; padding: 14px 16px; cursor: pointer; transition: border-color 0.15s; position: relative; }
+.note-card:hover { border-color: #aaa; }
+.note-card .note-title { font-size: 15px; font-weight: 500; color: #1a1a1a; margin-bottom: 4px; }
+.note-card .note-preview { font-size: 13px; color: #666; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.note-card .note-meta { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.note-card .note-date { font-size: 11px; color: #999; }
+.badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: 500; }
+.badge-study { background: #E6F1FB; color: #0C447C; }
+.badge-personal { background: #EEEDFE; color: #3C3489; }
+.badge-work { background: #EAF3DE; color: #27500A; }
+.badge-idea { background: #FAEEDA; color: #633806; }
+.note-card .del-btn { position: absolute; top: 10px; right: 10px; background: none; border: none; cursor: pointer; font-size: 14px; color: #bbb; display: none; padding: 2px 6px; border-radius: 4px; }
+.note-card:hover .del-btn { display: block; }
+.del-btn:hover { background: #fdecea; color: #c0392b; }
+.add-btn { width: 44px; height: 44px; border-radius: 50%; background: #534AB7; border: none; color: white; font-size: 22px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.15s; }
+.add-btn:hover { background: #3C3489; }
+.modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; z-index: 100; }
+.modal { background: #fff; border-radius: 12px; border: 0.5px solid #ddd; padding: 20px; width: 90%; max-width: 360px; }
+.modal h2 { font-size: 16px; font-weight: 500; margin-bottom: 14px; color: #1a1a1a; }
+.modal input, .modal textarea, .modal select { width: 100%; margin-bottom: 10px; padding: 8px 12px; border-radius: 8px; border: 0.5px solid #ccc; font-size: 14px; font-family: inherit; color: #1a1a1a; background: #f9f9f9; outline: none; }
+.modal textarea { height: 100px; resize: none; line-height: 1.5; }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.modal-actions button { padding: 7px 18px; border-radius: 8px; font-size: 14px; cursor: pointer; border: 0.5px solid #ccc; background: transparent; color: #1a1a1a; }
+.modal-actions .save-btn { background: #534AB7; color: white; border-color: #534AB7; }
+.modal-actions .save-btn:hover { background: #3C3489; }
+.empty { text-align: center; padding: 2rem 0; color: #aaa; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <h1>My Notes</h1>
+    <button class="add-btn" onclick="openModal()">+</button>
+  </div>
+  <div class="search-bar">
+    <input type="text" id="search" placeholder="নোট খুঁজুন..." oninput="render()" />
+  </div>
+  <div class="categories" id="cats"></div>
+  <div class="notes-grid" id="notes-grid"></div>
+</div>
+
+<div id="modal" class="modal-bg" style="display:none;">
+  <div class="modal">
+    <h2 id="modal-title">নতুন নোট</h2>
+    <input type="text" id="inp-title" placeholder="শিরোনাম লিখুন..." />
+    <textarea id="inp-body" placeholder="নোট লিখুন..."></textarea>
+    <select id="inp-cat">
+      <option value="personal">Personal</option>
+      <option value="study">Study</option>
+      <option value="work">Work</option>
+      <option value="idea">Idea</option>
+    </select>
+    <div class="modal-actions">
+      <button onclick="closeModal()">বাতিল</button>
+      <button class="save-btn" onclick="saveNote()">সেভ করুন</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let notes = [
+  { id: 1, title: "DSA পড়ার প্ল্যান", body: "Array, LinkedList, Tree, Graph — সব টপিক কভার করতে হবে।", cat: "study", date: "Apr 17" },
+  { id: 2, title: "মাসের বাজেট", body: "মেস ভাড়া ৩৫০০, খাওয়া ২০০০, ইন্টারনেট ৫০০।", cat: "personal", date: "Apr 16" },
+  { id: 3, title: "Project idea", body: "AI দিয়ে বাংলা হাতের লেখা OCR বানানো যায়।", cat: "idea", date: "Apr 15" },
+];
+let nextId = 4;
+let editId = null;
+let activecat = "all";
+
+const cats = ["all", "study", "personal", "work", "idea"];
+const catLabels = { all: "সব", study: "Study", personal: "Personal", work: "Work", idea: "Idea" };
+const badgeClass = { study: "badge-study", personal: "badge-personal", work: "badge-work", idea: "badge-idea" };
+
+function render() {
+  const q = document.getElementById("search").value.toLowerCase();
+  const catsEl = document.getElementById("cats");
+  catsEl.innerHTML = cats.map(c =>
+    `<button class="cat-btn${activecat===c?' active':''}" onclick="setcat('${c}')">${catLabels[c]}</button>`
+  ).join("");
+
+  let filtered = notes.filter(n => {
+    const matchCat = activecat === "all" || n.cat === activecat;
+    const matchQ = !q || n.title.toLowerCase().includes(q) || n.body.toLowerCase().includes(q);
+    return matchCat && matchQ;
+  });
+
+  const grid = document.getElementById("notes-grid");
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="empty">কোনো নোট পাওয়া যায়নি।</div>`;
+    return;
+  }
+  grid.innerHTML = filtered.map(n => `
+    <div class="note-card" onclick="openEdit(${n.id})">
+      <button class="del-btn" onclick="event.stopPropagation();deleteNote(${n.id})">✕</button>
+      <div class="note-title">${n.title}</div>
+      <div class="note-preview">${n.body}</div>
+      <div class="note-meta">
+        <span class="badge ${badgeClass[n.cat]}">${catLabels[n.cat]}</span>
+        <span class="note-date">${n.date}</span>
+      </div>
+    </div>
+  `).join("");
+}
+
+function setcat(c) { activecat = c; render(); }
+
+function openModal() {
+  editId = null;
+  document.getElementById("modal-title").textContent = "নতুন নোট";
+  document.getElementById("inp-title").value = "";
+  document.getElementById("inp-body").value = "";
+  document.getElementById("inp-cat").value = "personal";
+  document.getElementById("modal").style.display = "flex";
+}
+
+function openEdit(id) {
+  const n = notes.find(x => x.id === id);
+  if (!n) return;
+  editId = id;
+  document.getElementById("modal-title").textContent = "নোট এডিট করুন";
+  document.getElementById("inp-title").value = n.title;
+  document.getElementById("inp-body").value = n.body;
+  document.getElementById("inp-cat").value = n.cat;
+  document.getElementById("modal").style.display = "flex";
+}
+
+function closeModal() { document.getElementById("modal").style.display = "none"; }
+
+function saveNote() {
+  const title = document.getElementById("inp-title").value.trim();
+  const body = document.getElementById("inp-body").value.trim();
+  const cat = document.getElementById("inp-cat").value;
+  if (!title) { document.getElementById("inp-title").focus(); return; }
+  const today = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  if (editId) {
+    const n = notes.find(x => x.id === editId);
+    n.title = title; n.body = body; n.cat = cat; n.date = today;
+  } else {
+    notes.unshift({ id: nextId++, title, body, cat, date: today });
+  }
+  closeModal();
+  render();
+}
+
+function deleteNote(id) {
+  notes = notes.filter(x => x.id !== id);
+  render();
+}
+
+render();
+</script>
+</body>
+</html>
